@@ -252,5 +252,6 @@ body.night .rchip{background:rgba(255,255,255,.10);color:#EFE6CD;border-color:rg
 .adti{font-size:12px;font-weight:800;color:#3F7D31;margin-bottom:8px;padding-bottom:6px;border-bottom:1px dashed rgba(12,59,49,.14)}
 .adref{font-size:11px;color:#7A8A83;line-height:1.9;margin-top:8px;padding-top:8px;border-top:1px solid rgba(12,59,49,.07)}
 .adp{margin-bottom:2px}
+.adbasm{text-align:center;color:#2E7D32;margin:2px 0 4px}
 .adref{display:-webkit-box;-webkit-line-clamp:1;-webkit-box-orient:vertical;overflow:hidden;cursor:pointer}
 .adref.open{display:block;overflow:visible}

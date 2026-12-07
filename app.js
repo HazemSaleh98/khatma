@@ -349,14 +349,20 @@ function viewAdhkar(root) {
   root.appendChild(wrap);
 }
 
+const ADH_TASH = /[\u064B-\u0652\u0670\u06D6-\u06ED\u0640]/g;
+function adhBasmala(s) {
+  return /^بسم الله الرحمن الرحيم$/.test(String(s).replace(ADH_TASH, '').replace(/\s+/g, ' ').trim());
+}
+function adhCount(c) {
+  const n = Number(c) || 1;
+  if (n <= 1) return 'مرة واحدة';
+  if (n === 2) return 'مرتان';
+  return ar(n) + (n <= 10 ? ' مرات' : ' مرة');
+}
 function adhLines(t) {
-  const idx = []; let i = t.indexOf('بِسْمِ');
-  while (i > -1) { idx.push(i); i = t.indexOf('بِسْمِ', i + 1); }
-  if (idx.length < 2) return [t];
-  const parts = [];
-  if (idx[0] > 0) parts.push(t.slice(0, idx[0]).trim());
-  for (let k = 0; k < idx.length; k++) parts.push(t.slice(idx[k], k + 1 < idx.length ? idx[k + 1] : t.length).trim());
-  return parts.filter(Boolean);
+  // One block per source line: every part of a multi-surah item starts its own
+  // block, so each surah opens with its own basmala on a line of its own.
+  return String(t).split('\n').map(s => s.trim()).filter(Boolean);
 }
 function viewAdhkarCat(root, key) {
   const c = ((ADH && ADH.categories) || []).find(x => x.key === key);
@@ -367,9 +373,9 @@ function viewAdhkarCat(root, key) {
     <div class="adlist">
       ${c.items.map((it, i) => `<div class="aditem">
         ${it.ti ? `<div class="adti">${ar(it.ti)}</div>` : ''}
-        <div class="adtext">${adhLines(it.t).map(p => `<div class="adp">${ar(p)}</div>`).join('')}</div>
+        <div class="adtext">${adhLines(it.t).map(p => `<div class="adp${adhBasmala(p) ? ' adbasm' : ''}">${ar(p)}</div>`).join('')}</div>
         <div class="adfoot">
-          <span class="adcount">${it.c > 1 ? 'التكرار: ' + ar(it.cl || (it.c + ' مرات')) : ar(it.cl || 'مرة واحدة')}</span>
+          <span class="adcount">${adhCount(it.c)}</span>
           <span class="adtiny">${ar(i + 1)} من ${ar(c.items.length)}</span>
         </div>
         ${it.r ? `<div class="adref" data-full="${ar(it.r)}">${ar(it.r)}</div>` : ''}
