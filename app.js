@@ -345,8 +345,18 @@ function viewAdhkar(root) {
         <span class="adico"><svg viewBox="0 0 24 24">${st[2]}</svg></span>
         <span class="adttl">${c.title}</span></a>`;
     }).join('')}</div>
-    <div class="adsrc">المصدر: ${(ADH && ADH.source) || ''}</div>`;
+    <div class="adsrc">المصدر: ${ar((ADH && ADH.source) || '')}</div>`;
   root.appendChild(wrap);
+}
+
+function adhLines(t) {
+  const idx = []; let i = t.indexOf('بِسْمِ');
+  while (i > -1) { idx.push(i); i = t.indexOf('بِسْمِ', i + 1); }
+  if (idx.length < 2) return [t];
+  const parts = [];
+  if (idx[0] > 0) parts.push(t.slice(0, idx[0]).trim());
+  for (let k = 0; k < idx.length; k++) parts.push(t.slice(idx[k], k + 1 < idx.length ? idx[k + 1] : t.length).trim());
+  return parts.filter(Boolean);
 }
 function viewAdhkarCat(root, key) {
   const c = ((ADH && ADH.categories) || []).find(x => x.key === key);
@@ -356,17 +366,18 @@ function viewAdhkarCat(root, key) {
       <div class="hb-acts"><a class="hbtn" href="#/adhkar" aria-label="رجوع"><svg viewBox="0 0 24 24"><path d="M14 6l-6 6 6 6"/></svg></a></div></div>
     <div class="adlist">
       ${c.items.map((it, i) => `<div class="aditem">
-        ${it.ti ? `<div class="adti">${it.ti}</div>` : ''}
-        <div class="adtext">${it.t}</div>
+        ${it.ti ? `<div class="adti">${ar(it.ti)}</div>` : ''}
+        <div class="adtext">${adhLines(it.t).map(p => `<div class="adp">${ar(p)}</div>`).join('')}</div>
         <div class="adfoot">
-          <span class="adcount">${it.c > 1 ? 'التكرار: ' + ar(it.c) + ' ' + (it.cl || 'مرات') : (it.cl || 'مرة واحدة')}</span>
+          <span class="adcount">${it.c > 1 ? 'التكرار: ' + ar(it.cl || (it.c + ' مرات')) : ar(it.cl || 'مرة واحدة')}</span>
           <span class="adtiny">${ar(i + 1)} من ${ar(c.items.length)}</span>
         </div>
-        ${it.r ? `<div class="adref">${it.r}</div>` : ''}
+        ${it.r ? `<div class="adref" data-full="${ar(it.r)}">${ar(it.r)}</div>` : ''}
       </div>`).join('')}
-      <div class="adsrc">المصدر: ${c.src}</div>
+      <div class="adsrc">المصدر: ${ar(c.src)}</div>
     </div>`;
   root.appendChild(wrap);
+  wrap.querySelectorAll('.adref').forEach(r => r.onclick = () => r.classList.toggle('open'));
 }
 
 /* ---------- prayer times ---------- */
