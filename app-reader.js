@@ -24,78 +24,60 @@ function viewReader(root, arg) {
   const wrap = el('div', 'reader');
   wrap.innerHTML = `
     <div class="page imgmode" id="rPage"><div class="pb" id="rBody"></div></div>
-    <div class="rover" id="rOver">
-      <div class="rover-row">
-        <button class="rchip" id="rPrev">السابق</button>
-        <button class="rchip gold" id="rDone">أتممت القراءة</button>
-        <button class="rchip" id="rNext">التالي</button>
-      </div>
-      <div class="rover-row">
-        <button class="rchip sm" id="rBack">الرئيسية</button>
-        <button class="rchip sm" id="rIndex">الفهرس</button>
-        <button class="rchip sm" id="rBook">إشارة</button>
-        <button class="rchip sm" id="rNight">ليل</button>
-      </div>
-    </div>`;
+    <button class="rback" id="rBack" aria-label="رجوع"><svg viewBox="0 0 24 24"><path d="M14 6l-6 6 6 6"/></svg></button>`;
   root.appendChild(wrap);
 
-  const pageEl = $('#rPage', wrap), bodyEl = $('#rBody', wrap), over = $('#rOver', wrap);
+  const pageEl = $('#rPage', wrap), bodyEl = $('#rBody', wrap), over = $('#rBack', wrap);
   let hideT;
   function showOver(force) {
     const on = force === undefined ? !over.classList.contains('on') : force;
     over.classList.toggle('on', on);
     clearTimeout(hideT);
-    if (on) hideT = setTimeout(() => over.classList.remove('on'), 3200);
+    if (on) hideT = setTimeout(() => over.classList.remove('on'), 2600);
   }
 
   function paint(p) {
+    const from = R.page;
     p = clamp(p, 1, 604);
     R.page = p; S.lastPage = p; save();
     const src = 'pages/' + String(p).padStart(3, '0') + '.png';
     bodyEl.innerHTML = `<img class="pgimg" src="${src}" alt="صفحة ${ar(p)}">`;
     [p - 1, p + 1].forEach(n => { if (n >= 1 && n <= 604) { const i = new Image(); i.src = 'pages/' + String(n).padStart(3, '0') + '.png'; } });
     logPage(p);
-    pageEl.classList.remove('turn'); void pageEl.offsetWidth; pageEl.classList.add('turn');
-    $('#rBook', wrap).style.background = S.bookmark === p ? 'rgba(198,161,91,.35)' : '';
+    pageEl.classList.remove('turn', 'turnNext', 'turnPrev'); void pageEl.offsetWidth;
+    pageEl.classList.add(p >= from ? 'turnNext' : 'turnPrev');
   }
 
-  $('#rPrev', wrap).onclick = () => { paint(R.page - 1); showOver(true); };
-  $('#rNext', wrap).onclick = () => { paint(R.page + 1); showOver(true); };
-  $('#rDone', wrap).onclick = () => {
-    const j = Q.byPage[R.page].juz[0];
-    logJuz(j);
-    S.khatmas.forEach(k => { if (k.juz[j] && k.juz[j].by === 'me') k.juz[j].status = 'done'; });
-    save();
-    toast('تم إتمام الجزء ' + ar(j) + ' — تقبّل الله');
-    showOver(false);
-  };
   $('#rBack', wrap).onclick = () => { location.hash = '#/home'; };
-  $('#rIndex', wrap).onclick = () => { location.hash = '#/index'; };
-  $('#rNight', wrap).onclick = () => {
-    S.night = !S.night; save();
-    document.body.classList.toggle('night', S.night);
-    showOver(true);
-  };
-  $('#rBook', wrap).onclick = () => {
-    S.bookmark = S.bookmark === R.page ? null : R.page; save();
-    $('#rBook', wrap).style.background = S.bookmark ? 'rgba(198,161,91,.35)' : '';
-    toast(S.bookmark ? 'أُضيفت إشارة مرجعية' : 'أُزيلت الإشارة');
-    showOver(true);
-  };
 
-  let sx = 0, moved = false;
-  pageEl.addEventListener('touchstart', e => { sx = e.touches[0].clientX; moved = false; }, { passive: true });
-  pageEl.addEventListener('touchmove', e => { if (Math.abs(e.touches[0].clientX - sx) > 8) moved = true; }, { passive: true });
+  // One page at a time, right-to-left reading order:
+  //   swipe left (finger travels left)  -> next page, n+1
+  //   swipe right (finger travels right) -> previous page, n-1
+  let sx = 0, sy = 0, moved = false, tracking = false;
+  pageEl.addEventListener('touchstart', e => {
+    if (e.touches.length !== 1) { tracking = false; return; }
+    sx = e.touches[0].clientX; sy = e.touches[0].clientY; moved = false; tracking = true;
+  }, { passive: true });
+  pageEl.addEventListener('touchmove', e => {
+    if (!tracking) return;
+    if (Math.abs(e.touches[0].clientX - sx) > 8) moved = true;
+  }, { passive: true });
   pageEl.addEventListener('touchend', e => {
-    const dx = e.changedTouches[0].clientX - sx;
-    if (Math.abs(dx) > 55) { dx > 0 ? paint(R.page - 1) : paint(R.page + 1); return; }
+    if (!tracking) return;
+    tracking = false;
+    const t = e.changedTouches[0];
+    const dx = t.clientX - sx, dy = t.clientY - sy;
+    if (Math.abs(dx) > 45 && Math.abs(dx) > Math.abs(dy)) {
+      paint(dx < 0 ? R.page + 1 : R.page - 1);
+      return;
+    }
     if (moved) return;
     showOver();
   });
   pageEl.addEventListener('click', e => { if (!e.target.closest('button')) showOver(); });
   document.onkeydown = e => {
     if (currentTab !== 'read') return;
-    if (e.key === 'ArrowLeft') paint(R.page + 1);
+    if (e.key === 'ArrowLeft') paint(R.page + 1);   // left = forward, same as the swipe
     if (e.key === 'ArrowRight') paint(R.page - 1);
   };
 
