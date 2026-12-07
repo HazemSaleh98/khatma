@@ -86,10 +86,12 @@ function toast(msg) {
 let currentTab = 'home';
 
 function nav() {
-  const routes = { home: viewHome, read: viewReader, khatma: viewKhatmaList, stats: viewStats, settings: viewSettings, more: viewMore, index: viewIndex };
+  if (PT_TIMER) { clearInterval(PT_TIMER); PT_TIMER = null; }
+  const routes = { home: viewHome, read: viewReader, khatma: viewKhatmaList, stats: viewStats, settings: viewSettings, more: viewMore, index: viewIndex, adhkar: viewAdhkar, prayer: viewPrayer };
   const hash = location.hash.replace(/^#\/?/, '') || 'home';
   const [name, arg] = hash.split('/');
-  const fn = routes[name] || viewHome;
+  let fn = routes[name] || viewHome;
+  if (name === 'adhkar' && arg) fn = viewAdhkarCat;
   currentTab = name;
   $$('#tabs a').forEach(a => a.classList.toggle('on', a.dataset.tab === name || (name === 'khatma' && a.dataset.tab === 'khatma')));
   document.body.classList.toggle('reading', name === 'read');
@@ -106,6 +108,7 @@ window.addEventListener('DOMContentLoaded', async () => {
   load();
   await loadQuran();
   await loadWirds();
+  await loadAdhkar();
   nav();
   if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
 });
@@ -307,6 +310,139 @@ function viewMore(root) {
       ])}
     </div>`;
   root.appendChild(wrap);
+}
+
+
+/* ---------- adhkar ---------- */
+let ADH = null, PT_TIMER = null;
+async function loadAdhkar() {
+  if (ADH) return ADH;
+  try { ADH = await (await fetch('data/adhkar.json')).json(); } catch (e) { ADH = { categories: [], source: '' }; }
+  return ADH;
+}
+const ADH_STYLE = {
+  sabah: ['#1E88E5', '#0D47A1', '<circle cx="12" cy="12" r="4.2"/><path d="M12 2.5v2.6M12 18.9v2.6M2.5 12h2.6M18.9 12h2.6M5.2 5.2l1.9 1.9M16.9 16.9l1.9 1.9M18.8 5.2l-1.9 1.9M7.1 16.9l-1.9 1.9"/>'],
+  sleep: ['#8E24AA', '#4A148C', '<path d="M17.5 14.5A7.5 7.5 0 0 1 9 4.2a7.8 7.8 0 1 0 8.5 10.3z"/>'],
+  wake: ['#26A69A', '#00695C', '<path d="M3 18h18M7 18a5 5 0 0 1 10 0M12 5v3M6 8l1.6 1.6M18 8l-1.6 1.6"/>'],
+  salah: ['#43A047', '#1B5E20', '<circle cx="12" cy="6.5" r="2.6"/><path d="M8 20v-4.2a4 4 0 0 1 8 0V20z"/>'],
+  masjid: ['#EF6C00', '#BF360C', '<path d="M4 20V11a4 4 0 0 1 8 0v9M12 20V11a4 4 0 0 1 8 0v9M3 20h18M8 20v-5h4v5"/>'],
+  hamm: ['#7CB342', '#33691E', '<path d="M12 3l2.6 5.3 5.9.9-4.3 4.1 1 5.8L12 16.4 6.8 19.1l1-5.8-4.3-4.1 5.9-.9z"/>'],
+  istighfar: ['#00ACC1', '#006064', '<path d="M4 12a8 8 0 1 1 3 6.2M4 20v-4h4"/>'],
+  salawat: ['#F9A825', '#E65100', '<path d="M4 5h7a3 3 0 0 1 3 3v11a2 2 0 0 0-2-2H4zM20 5h-4a3 3 0 0 0-3 3v11a2 2 0 0 1 2-2h5z"/>'],
+};
+function viewAdhkar(root) {
+  const cats = (ADH && ADH.categories) || [];
+  const wrap = el('div', 'home');
+  wrap.innerHTML = `<div class="hbar"><div class="hb-title">الأذكار</div></div>
+    <div class="adgrid">${cats.map(c => {
+      const st = ADH_STYLE[c.key] || ['#43A047', '#1B5E20', ''];
+      return `<a class="adcard" href="#/adhkar/${c.key}" style="background:linear-gradient(160deg,${st[0]},${st[1]})">
+        <span class="adico"><svg viewBox="0 0 24 24">${st[2]}</svg></span>
+        <span class="adttl">${c.title}</span></a>`;
+    }).join('')}</div>
+    <div class="adsrc">المصدر: ${(ADH && ADH.source) || ''}</div>`;
+  root.appendChild(wrap);
+}
+function viewAdhkarCat(root, key) {
+  const c = ((ADH && ADH.categories) || []).find(x => x.key === key);
+  const wrap = el('div', 'home');
+  if (!c) { wrap.innerHTML = '<div class="hbar"><div class="hb-title">الأذكار</div></div><div class="empty">القسم غير موجود</div>'; root.appendChild(wrap); return; }
+  wrap.innerHTML = `<div class="hbar"><div class="hb-title">${c.title}</div>
+      <div class="hb-acts"><a class="hbtn" href="#/adhkar" aria-label="رجوع"><svg viewBox="0 0 24 24"><path d="M14 6l-6 6 6 6"/></svg></a></div></div>
+    <div class="adlist">
+      ${c.items.map((it, i) => `<div class="aditem">
+        <div class="adtext">${it.t}</div>
+        <div class="adfoot"><span class="adcount">${it.c > 1 ? 'التكرار: ' + ar(it.c) + ' مرات' : 'مرة واحدة'}</span><span class="adtiny">${ar(i + 1)} من ${ar(c.items.length)}</span></div>
+      </div>`).join('')}
+      <div class="adsrc">المصدر: ${(ADH && ADH.source) || ''} — ${c.chapters.join(' · ')}</div>
+    </div>`;
+  root.appendChild(wrap);
+}
+
+/* ---------- prayer times ---------- */
+const PT_METHODS = {
+  egypt: { name: 'الهيئة المصرية العامة للمساحة', fajr: 19.5, isha: 17.5 },
+  mwl: { name: 'رابطة العالم الإسلامي', fajr: 18, isha: 17 },
+  umm: { name: 'أم القرى', fajr: 18.5, isha: 90 },
+};
+const D2R = Math.PI / 180, R2D = 180 / Math.PI;
+const psin = d => Math.sin(d * D2R), pcos = d => Math.cos(d * D2R), ptan = d => Math.tan(d * D2R);
+const pasin = x => Math.asin(x) * R2D, pacos = x => Math.acos(x) * R2D;
+const patan2 = (y, x) => Math.atan2(y, x) * R2D, patan = x => Math.atan(x) * R2D;
+const fixA = a => { a -= 360 * Math.floor(a / 360); return a < 0 ? a + 360 : a; };
+const fixH = a => { a -= 24 * Math.floor(a / 24); return a < 0 ? a + 24 : a; };
+function julian(y, m, d) { if (m <= 2) { y -= 1; m += 12; } const A = Math.floor(y / 100), B = 2 - A + Math.floor(A / 4); return Math.floor(365.25 * (y + 4716)) + Math.floor(30.6001 * (m + 1)) + d + B - 1524.5; }
+function sunPos(jd) {
+  const D = jd - 2451545.0;
+  const g = fixA(357.529 + 0.98560028 * D), q = fixA(280.459 + 0.98564736 * D);
+  const L = fixA(q + 1.915 * psin(g) + 0.020 * psin(2 * g)), e = 23.439 - 0.00000036 * D;
+  const RA = fixH(patan2(pcos(e) * psin(L), pcos(L)) / 15);
+  return { decl: pasin(psin(e) * psin(L)), eqt: q / 15 - RA };
+}
+function prayerTimes(date, lat, lng, mk) {
+  const M = PT_METHODS[mk] || PT_METHODS.egypt;
+  const tz = -date.getTimezoneOffset() / 60;
+  const sp = sunPos(julian(date.getFullYear(), date.getMonth() + 1, date.getDate()));
+  const decl = sp.decl, eqt = sp.eqt;
+  const dhuhr = fixH(12 - lng / 15 - eqt + tz);
+  const T = ang => { const c = (-psin(ang) - psin(decl) * psin(lat)) / (pcos(decl) * pcos(lat)); return Math.abs(c) > 1 ? NaN : pacos(c) / 15; };
+  const asrAng = patan(1 / (1 + ptan(Math.abs(lat - decl))));
+  return {
+    fajr: dhuhr - T(M.fajr), sunrise: dhuhr - T(0.833), dhuhr,
+    asr: dhuhr + T(-asrAng), maghrib: dhuhr + T(0.833),
+    isha: M.isha > 24 ? dhuhr + T(0.833) + M.isha / 60 : dhuhr + T(M.isha),
+  };
+}
+const ptClock = h => { const m = Math.ceil(fixH(h) * 60 - 1e-6); const hh = Math.floor(m / 60) % 24, mm = m % 60; return String(hh).padStart(2, '0') + ':' + String(mm).padStart(2, '0'); };
+const ptAr = s => ar(s.replace(':', '٫'));
+function ptLoc() {
+  return new Promise(res => {
+    const fallback = { lat: 30.0131, lng: 31.2089, label: 'الجيزة (موقع افتراضي)', fallback: true };
+    if (S.ptLoc && S.ptLoc.lat) return res(S.ptLoc);
+    if (!navigator.geolocation) return res(fallback);
+    const done = v => { S.ptLoc = v; save(); res(v); };
+    const timer = setTimeout(() => done(fallback), 7000);
+    navigator.geolocation.getCurrentPosition(
+      p => { clearTimeout(timer); done({ lat: +p.coords.latitude.toFixed(4), lng: +p.coords.longitude.toFixed(4), label: 'موقعك الحالي', fallback: false }); },
+      () => { clearTimeout(timer); done(fallback); },
+      { timeout: 6000, maximumAge: 600000 });
+  });
+}
+function viewPrayer(root) {
+  const mk = S.ptMethod || 'egypt';
+  const wrap = el('div', 'home');
+  wrap.innerHTML = `<div class="hbar"><div class="hb-title">مواقيت الصلاة</div></div>
+    <div class="ptbody">
+      <div class="ptnext"><div class="ptnl">الصلاة القادمة</div><div class="ptnn" id="ptName">…</div><div class="ptnc" id="ptCount">…</div></div>
+      <div class="ptlist" id="ptList"><div class="empty">جارٍ حساب المواقيت…</div></div>
+      <div class="ptmeta" id="ptMeta"></div>
+      <div class="ptmeth">${Object.entries(PT_METHODS).map(([k, v]) => `<button class="ptm ${k === mk ? 'on' : ''}" data-m="${k}">${v.name}</button>`).join('')}</div>
+      <div class="ptnote">الحساب فلكي على الجهاز من خط العرض وخط الطول والطريقة المختارة، دون أي خدمة خارجية.</div>
+    </div>`;
+  root.appendChild(wrap);
+  const NAMES = [['fajr', 'الفجر'], ['sunrise', 'الشروق'], ['dhuhr', 'الظهر'], ['asr', 'العصر'], ['maghrib', 'المغرب'], ['isha', 'العشاء']];
+  let loc = null;
+  function paint() {
+    if (!loc) return;
+    const now = new Date();
+    const t = prayerTimes(now, loc.lat, loc.lng, mk);
+    const nowMin = now.getHours() * 60 + now.getMinutes() + now.getSeconds() / 60;
+    let next = null, nextName = '';
+    for (const [k, n] of NAMES) { const v = t[k]; if (!isNaN(v) && fixH(v) * 60 > nowMin) { next = fixH(v) * 60; nextName = n; break; } }
+    if (next == null) { const t2 = prayerTimes(new Date(now.getTime() + 864e5), loc.lat, loc.lng, mk); next = fixH(t2.fajr) * 60 + 1440; nextName = 'الفجر'; }
+    const left = Math.max(0, next - nowMin);
+    const hh = Math.floor(left / 60), mm = Math.floor(left % 60), ss = Math.floor((left * 60) % 60);
+    $('#ptName').textContent = nextName;
+    $('#ptCount').textContent = 'بعد ' + (hh ? ar(hh) + ' س ' : '') + ar(mm) + ' د ' + ar(ss) + ' ث';
+    $('#ptList').innerHTML = NAMES.map(([k, n]) => `<div class="ptrow ${n === nextName ? 'on' : ''}"><span class="ptn">${n}</span><span class="ptt">${isNaN(t[k]) ? '—' : ptAr(ptClock(t[k]))}</span></div>`).join('');
+    $('#ptMeta').textContent = (PT_METHODS[mk] || PT_METHODS.egypt).name + ' · ' + loc.label + ' · ' + ar(loc.lat.toFixed(3)) + '، ' + ar(loc.lng.toFixed(3));
+  }
+  ptLoc().then(l => { loc = l; paint(); if (PT_TIMER) clearInterval(PT_TIMER); PT_TIMER = setInterval(paint, 1000); });
+  wrap.querySelectorAll('.ptm').forEach(b => b.onclick = () => {
+    S.ptMethod = b.dataset.m; save();
+    wrap.querySelectorAll('.ptm').forEach(x => x.classList.toggle('on', x === b));
+    paint();
+  });
 }
 
 /* ---------- stats ---------- */

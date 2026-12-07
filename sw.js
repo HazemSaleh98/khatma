@@ -1,7 +1,7 @@
-const CACHE = 'khatma-v8';
+const CACHE = 'khatma-v9';
 const ASSETS = [
   './', 'index.html', 'app.css', 'app.js', 'app-reader.js', 'app-khatma.js',
-  'manifest.json', 'data/wird.json', 'data/quran.json', 'data/qpc-pages.json', 'fonts/meQuran.ttf', 'fonts/Cairo.ttf',
+  'manifest.json', 'data/wird.json', 'data/adhkar.json', 'data/quran.json', 'data/qpc-pages.json', 'fonts/meQuran.ttf', 'fonts/Cairo.ttf',
   'icon-192.png', 'icon-512.png'
 ];
 self.addEventListener('install', e => {
