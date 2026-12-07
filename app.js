@@ -326,14 +326,14 @@ async function loadAdhkar() {
   return ADH;
 }
 const ADH_STYLE = {
-  sabah: ['#1E88E5', '#0D47A1', '<circle cx="12" cy="12" r="4.2"/><path d="M12 2.5v2.6M12 18.9v2.6M2.5 12h2.6M18.9 12h2.6M5.2 5.2l1.9 1.9M16.9 16.9l1.9 1.9M18.8 5.2l-1.9 1.9M7.1 16.9l-1.9 1.9"/>'],
+  morning: ['#1E88E5', '#0D47A1', '<circle cx="12" cy="12" r="4.2"/><path d="M12 2.5v2.6M12 18.9v2.6M2.5 12h2.6M18.9 12h2.6M5.2 5.2l1.9 1.9M16.9 16.9l1.9 1.9M18.8 5.2l-1.9 1.9M7.1 16.9l-1.9 1.9"/>'],
+  evening: ['#5E35B1', '#311B92', '<path d="M17.5 14.5A7.5 7.5 0 0 1 9 4.2a7.8 7.8 0 1 0 8.5 10.3z"/><path d="M17 4.5l.7 1.6 1.6.7-1.6.7-.7 1.6-.7-1.6-1.6-.7 1.6-.7z"/>'],
   sleep: ['#8E24AA', '#4A148C', '<path d="M17.5 14.5A7.5 7.5 0 0 1 9 4.2a7.8 7.8 0 1 0 8.5 10.3z"/>'],
-  wake: ['#26A69A', '#00695C', '<path d="M3 18h18M7 18a5 5 0 0 1 10 0M12 5v3M6 8l1.6 1.6M18 8l-1.6 1.6"/>'],
-  salah: ['#43A047', '#1B5E20', '<circle cx="12" cy="6.5" r="2.6"/><path d="M8 20v-4.2a4 4 0 0 1 8 0V20z"/>'],
-  masjid: ['#EF6C00', '#BF360C', '<path d="M4 20V11a4 4 0 0 1 8 0v9M12 20V11a4 4 0 0 1 8 0v9M3 20h18M8 20v-5h4v5"/>'],
-  hamm: ['#7CB342', '#33691E', '<path d="M12 3l2.6 5.3 5.9.9-4.3 4.1 1 5.8L12 16.4 6.8 19.1l1-5.8-4.3-4.1 5.9-.9z"/>'],
-  istighfar: ['#00ACC1', '#006064', '<path d="M4 12a8 8 0 1 1 3 6.2M4 20v-4h4"/>'],
-  salawat: ['#F9A825', '#E65100', '<path d="M4 5h7a3 3 0 0 1 3 3v11a2 2 0 0 0-2-2H4zM20 5h-4a3 3 0 0 0-3 3v11a2 2 0 0 1 2-2h5z"/>'],
+  after_prayer: ['#43A047', '#1B5E20', '<circle cx="12" cy="6.5" r="2.6"/><path d="M8 20v-4.2a4 4 0 0 1 8 0V20z"/>'],
+  waking: ['#26A69A', '#00695C', '<path d="M3 18h18M7 18a5 5 0 0 1 10 0M12 5v3M6 8l1.6 1.6M18 8l-1.6 1.6"/>'],
+  mosque: ['#EF6C00', '#BF360C', '<path d="M4 20V11a4 4 0 0 1 8 0v9M12 20V11a4 4 0 0 1 8 0v9M3 20h18M8 20v-5h4v5"/>'],
+  sunnah_duas: ['#7CB342', '#33691E', '<path d="M12 3l2.6 5.3 5.9.9-4.3 4.1 1 5.8L12 16.4 6.8 19.1l1-5.8-4.3-4.1 5.9-.9z"/>'],
+  quran_duas: ['#F9A825', '#E65100', '<path d="M4 5h7a3 3 0 0 1 3 3v11a2 2 0 0 0-2-2H4zM20 5h-4a3 3 0 0 0-3 3v11a2 2 0 0 1 2-2h5z"/>'],
 };
 function viewAdhkar(root) {
   const cats = (ADH && ADH.categories) || [];
@@ -356,10 +356,15 @@ function viewAdhkarCat(root, key) {
       <div class="hb-acts"><a class="hbtn" href="#/adhkar" aria-label="رجوع"><svg viewBox="0 0 24 24"><path d="M14 6l-6 6 6 6"/></svg></a></div></div>
     <div class="adlist">
       ${c.items.map((it, i) => `<div class="aditem">
+        ${it.ti ? `<div class="adti">${it.ti}</div>` : ''}
         <div class="adtext">${it.t}</div>
-        <div class="adfoot"><span class="adcount">${it.c > 1 ? 'التكرار: ' + ar(it.c) + ' مرات' : 'مرة واحدة'}</span><span class="adtiny">${ar(i + 1)} من ${ar(c.items.length)}</span></div>
+        <div class="adfoot">
+          <span class="adcount">${it.c > 1 ? 'التكرار: ' + ar(it.c) + ' ' + (it.cl || 'مرات') : (it.cl || 'مرة واحدة')}</span>
+          <span class="adtiny">${ar(i + 1)} من ${ar(c.items.length)}</span>
+        </div>
+        ${it.r ? `<div class="adref">${it.r}</div>` : ''}
       </div>`).join('')}
-      <div class="adsrc">المصدر: ${(ADH && ADH.source) || ''} — ${c.chapters.join(' · ')}</div>
+      <div class="adsrc">المصدر: ${c.src}</div>
     </div>`;
   root.appendChild(wrap);
 }
