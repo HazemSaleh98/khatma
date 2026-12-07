@@ -51,8 +51,8 @@ function viewReader(root, arg) {
   $('#rBack', wrap).onclick = () => { location.hash = '#/home'; };
 
   // One page at a time, right-to-left reading order:
-  //   swipe left (finger travels left)  -> next page, n+1
-  //   swipe right (finger travels right) -> previous page, n-1
+  //   swipe right (finger travels right) -> next page, n+1
+  //   swipe left  (finger travels left)  -> previous page, n-1
   let sx = 0, sy = 0, moved = false, tracking = false;
   pageEl.addEventListener('touchstart', e => {
     if (e.touches.length !== 1) { tracking = false; return; }
@@ -68,7 +68,7 @@ function viewReader(root, arg) {
     const t = e.changedTouches[0];
     const dx = t.clientX - sx, dy = t.clientY - sy;
     if (Math.abs(dx) > 45 && Math.abs(dx) > Math.abs(dy)) {
-      paint(dx < 0 ? R.page + 1 : R.page - 1);
+      paint(dx > 0 ? R.page + 1 : R.page - 1);
       return;
     }
     if (moved) return;
@@ -77,8 +77,8 @@ function viewReader(root, arg) {
   pageEl.addEventListener('click', e => { if (!e.target.closest('button')) showOver(); });
   document.onkeydown = e => {
     if (currentTab !== 'read') return;
-    if (e.key === 'ArrowLeft') paint(R.page + 1);   // left = forward, same as the swipe
-    if (e.key === 'ArrowRight') paint(R.page - 1);
+    if (e.key === 'ArrowRight') paint(R.page + 1);   // right = forward, same as the swipe
+    if (e.key === 'ArrowLeft') paint(R.page - 1);
   };
 
   paint(start);

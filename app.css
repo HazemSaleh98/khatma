@@ -109,8 +109,8 @@ body.night .page .ph,body.night .page .pf{color:#8FBF7A}
 body.night .ayn{background:#1C3A31;border-color:#6FA85A;color:#A8D293}
 .page.turn{animation:turn .22s ease}
 @keyframes turn{from{opacity:.35;transform:translateX(-6px)}to{opacity:1;transform:none}}
-@keyframes turnNext{from{opacity:.45;transform:translateX(-16px)}to{opacity:1;transform:none}}
-@keyframes turnPrev{from{opacity:.45;transform:translateX(16px)}to{opacity:1;transform:none}}
+@keyframes turnNext{from{opacity:.45;transform:translateX(16px)}to{opacity:1;transform:none}}
+@keyframes turnPrev{from{opacity:.45;transform:translateX(-16px)}to{opacity:1;transform:none}}
 .page.turnNext{animation:turnNext .2s ease}
 .page.turnPrev{animation:turnPrev .2s ease}
 
