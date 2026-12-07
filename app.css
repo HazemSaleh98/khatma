@@ -1,5 +1,5 @@
 @font-face{font-family:Cairo;src:url('fonts/Cairo.ttf');font-weight:200 900;font-display:swap}
-@font-face{font-family:Quran;src:url('fonts/meQuran.ttf') format('truetype');font-display:block}
+@font-face{font-family:Quran;src:url('fonts/meQuran.ttf') format('truetype');font-display:swap}
 
 :root{
   --deep:#0C3B31; --deep2:#0A3129; --green:#12594A; --green2:#0F6B57;
@@ -224,7 +224,7 @@ body.night .rchip{background:rgba(255,255,255,.10);color:#EFE6CD;border-color:rg
 .adsrc{font-size:10.5px;color:#8A968F;text-align:center;padding:6px 16px 18px;line-height:1.8}
 .adlist{padding:10px 12px 20px}
 .aditem{background:#fff;border:1px solid rgba(12,59,49,.10);border-radius:12px;padding:14px;margin-bottom:10px}
-.adtext{font-family:Quran,Cairo,sans-serif;font-size:19px;line-height:2.1;color:#1B2A20;text-align:right}
+.adtext{font-family:Cairo,sans-serif;font-size:17px;line-height:2.15;color:#1B2A20;text-align:right}
 .adfoot{display:flex;justify-content:space-between;align-items:center;margin-top:10px;border-top:1px solid rgba(12,59,49,.08);padding-top:8px}
 .adcount{font-size:12px;font-weight:800;color:#3F7D31}
 .adtiny{font-size:11px;color:#8A968F}
