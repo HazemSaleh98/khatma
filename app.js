@@ -282,6 +282,7 @@ function viewMore(root) {
     users: '<svg viewBox="0 0 24 24"><circle cx="9" cy="9" r="3"/><circle cx="17" cy="10" r="2.2"/><path d="M3.5 19c0-3 2.5-5 5.5-5s5.5 2 5.5 5"/></svg>',
     gear: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M18.4 5.6l-2.1 2.1M7.7 16.3l-2.1 2.1"/></svg>',
     bars: '<svg viewBox="0 0 24 24"><path d="M4 19V9M10 19V5M16 19v-7M22 19H2"/></svg>',
+    clock: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/></svg>',
   };
   const row = r => `<a class="mrow2" href="${r.href}">
       <span class="mico">${r.icon}</span><span class="mlab">${r.label}</span>
@@ -303,6 +304,10 @@ function viewMore(root) {
         { label: 'المصحف كامل', href: '#/read', icon: I.book },
         { label: 'الإشارة المرجعية', href: '#/read/' + (S.bookmark || S.lastPage), icon: I.bookmark },
         { label: 'ختماتي', href: '#/khatma', icon: I.users },
+      ])}
+      ${sec('مواقيت الصلاة', [
+        { label: 'مواقيت اليوم', href: '#/prayer', icon: I.clock },
+        { label: 'طريقة الحساب', href: '#/prayer', icon: I.gear },
       ])}
       ${sec('الإعدادات', [
         { label: 'الاسم والهدف اليومي', href: '#/settings', icon: I.gear },
