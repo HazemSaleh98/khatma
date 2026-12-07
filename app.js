@@ -86,7 +86,7 @@ function toast(msg) {
 let currentTab = 'home';
 
 function nav() {
-  const routes = { home: viewHome, read: viewReader, khatma: viewKhatmaList, stats: viewStats, settings: viewSettings };
+  const routes = { home: viewHome, read: viewReader, khatma: viewKhatmaList, stats: viewStats, settings: viewSettings, more: viewMore, index: viewIndex };
   const hash = location.hash.replace(/^#\/?/, '') || 'home';
   const [name, arg] = hash.split('/');
   const fn = routes[name] || viewHome;
@@ -105,6 +105,7 @@ window.addEventListener('hashchange', nav);
 window.addEventListener('DOMContentLoaded', async () => {
   load();
   await loadQuran();
+  await loadWirds();
   nav();
   if ('serviceWorker' in navigator) navigator.serviceWorker.register('sw.js').catch(() => {});
 });
@@ -129,108 +130,183 @@ function avatar(name, i) {
 }
 
 /* ---------- home ---------- */
-function viewHome(root) {
-  const today = pagesToday(), goal = S.goalPages, pct = clamp(Math.round(today / goal * 100), 0, 100);
-  const st = streak();
-  const days = ['س', 'ح', 'ن', 'ث', 'ر', 'خ', 'ج'];
-  const tk = dayKey();
-  const todayIdx = (new Date().getDay() + 1) % 7; // Sunday=0 -> sat index 6
+const JUZ_WORD = ['', 'الأول', 'الثاني', 'الثالث', 'الرابع', 'الخامس', 'السادس', 'السابع', 'الثامن', 'التاسع', 'العاشر',
+  'الحادي عشر', 'الثاني عشر', 'الثالث عشر', 'الرابع عشر', 'الخامس عشر', 'السادس عشر', 'السابع عشر', 'الثامن عشر', 'التاسع عشر', 'العشرون',
+  'الحادي والعشرون', 'الثاني والعشرون', 'الثالث والعشرون', 'الرابع والعشرون', 'الخامس والعشرون', 'السادس والعشرون', 'السابع والعشرون', 'الثامن والعشرون', 'التاسع والعشرون', 'الثلاثون'];
 
-  const wrap = el('div', 'pad');
-  wrap.innerHTML = `
-    <div class="row sp" style="padding:12px 0 4px">
-      <div>
-        <div style="font-size:19px;font-weight:800">السلام عليكم، ${S.name}</div>
-        <div class="small muted" style="margin-top:3px">${fmtDay.format(new Date())}</div>
-      </div>
-      <div class="av" style="width:38px;height:38px;font-size:14px">${S.name[0]}</div>
-    </div>`;
-
-  const hero = el('div', 'hero');
-  hero.style.marginTop = '10px';
-  hero.innerHTML = `<div class="arc"></div><div class="arc2"></div>
-    <div class="row sp" style="position:relative">
-      <div>
-        <div style="font-size:11px;color:#C6A15B;font-weight:800">ورد اليوم</div>
-        <div style="font-size:21px;font-weight:800;margin-top:6px">${ar(today)} من ${ar(goal)} صفحة</div>
-        <div style="font-size:11.5px;color:#BFD3CB;margin-top:6px">آخر موضع: صفحة ${ar(S.lastPage)}</div>
-      </div>
-    </div>
-    <div class="row sp" style="margin-top:14px;position:relative">
-      <div class="row g6">
-        <div class="pill" style="background:rgba(255,255,255,.10);border:1px solid rgba(255,255,255,.12);color:#F3E7C8">${ar(Math.max(0, goal - today))} صفحة متبقية</div>
-      </div>
-      <button class="btn gold" id="goRead" style="padding:10px 18px">أكمل ←</button>
-    </div>`;
-  hero.querySelector('.row.sp').appendChild(ring(pct, ar(pct) + '٪', 'اليوم'));
-  wrap.appendChild(hero);
-  hero.querySelector('#goRead').onclick = () => { location.hash = '#/read'; };
-
-  const streakCard = el('div', 'card');
-  streakCard.style.cssText = 'padding:12px 14px 10px;margin-top:12px';
-  streakCard.innerHTML = `<div class="row sp" style="margin-bottom:10px">
-      <div class="semi mid">سلسلة القراءة</div>
-      <div class="small" style="color:#B07C2E;font-weight:800">${st ? ar(st) + ' يوم متتالي' : 'ابدأ اليوم'}</div>
-    </div><div class="days"></div>`;
-  const daysBox = streakCard.querySelector('.days');
-  days.forEach((d, i) => {
-    const k = addDays(tk, -(6 - i));
-    const on = (S.read[k] || []).length > 0;
-    const c = el('div');
-    c.innerHTML = `<div class="tiny muted" style="margin-bottom:5px">${d}</div><div class="d ${on ? 'on' : ''}">${on ? '✓' : ''}</div>`;
-    daysBox.appendChild(c);
-  });
-  wrap.appendChild(streakCard);
-
-  // wird from a group khatma: the juz I reserved and have not finished
-  const mineK = S.khatmas.map(k => [k, Object.entries(k.juz).find(([, v]) => v.by === 'me' && v.status === 'taken')]).find(x => x[1]);
-  if (mineK) {
-    const [k, jj] = mineK; const jn = jj[0];
-    const pages = pagesOfJuz(+jn);
-    const wc = el('div', 'card');
-    wc.style.cssText = 'padding:12px 14px;margin-top:12px;border:1px solid rgba(198,161,91,.45);background:#FFFCF5';
-    wc.innerHTML = `<div class="row sp"><div class="semi mid">وردك في ${k.name}</div><div class="chip" style="background:#F3EBD9;border-color:#DCC79A;color:#8A6A2A">الجزء ${ar(jn)}</div></div>
-      <div class="small muted" style="margin:8px 0 2px">من صفحة ${ar(pages[0])} إلى صفحة ${ar(pages[pages.length - 1])}</div>
-      <div class="small muted" style="margin:0 0 10px">${pageN(pages.length)}</div>
-      <button class="btn primary" id="goWird" style="width:100%">اقرأ وردك</button>`;
-    wc.querySelector('#goWird').onclick = () => { location.hash = '#/read/' + pages[0]; };
-    wrap.appendChild(wc);
-  }
-
-  const h = el('div', 'row sp');
-  h.style.cssText = 'margin:14px 0 8px';
-  h.innerHTML = `<div style="font-size:15px;font-weight:800">ختماتي</div><a href="#/khatma" class="small muted" style="text-decoration:none">عرض الكل</a>`;
-  wrap.appendChild(h);
-
-  if (!S.khatmas.length) {
-    const c = el('div', 'card');
-    c.style.cssText = 'padding:18px;text-align:center';
-    c.innerHTML = `<div style="font-size:13px;font-weight:800;margin-bottom:6px">لا توجد ختمة بعد</div>
-      <div class="small muted" style="margin-bottom:12px">أنشئ ختمة واقسم الأجزاء على أهلك وأصدقائك</div>
-      <button class="btn primary" id="newK">إنشاء ختمة</button>`;
-    c.querySelector('#newK').onclick = () => { location.hash = '#/khatma/new'; };
-    wrap.appendChild(c);
-  } else {
-    S.khatmas.slice(0, 3).forEach(k => wrap.appendChild(khatmaCard(k)));
-  }
-  wrap.style.paddingBottom = '20px';
-  root.appendChild(wrap);
+let WIRDS = null;
+async function loadWirds() {
+  if (WIRDS) return WIRDS;
+  try { WIRDS = await (await fetch('data/wird.json')).json(); } catch (e) { WIRDS = {}; }
+  return WIRDS;
+}
+function wirdRange() {
+  const goal = clamp(S.goalPages || 20, 1, 60);
+  const first = clamp(S.lastPage || 1, 1, 604);
+  const last = clamp(first + goal - 1, 1, 604);
+  return { first, last, goal };
+}
+function firstAyahText(p) {
+  const pg = Q.byPage[p];
+  if (!pg || !pg.l || !pg.l.length) return '';
+  const words = pg.l[0].map(w => w[0]);
+  while (words.length && /^[٠-٩]+$/.test(words[words.length - 1])) words.pop();
+  return words.join(' ');
+}
+function wirdStats() {
+  const goal = clamp(S.goalPages || 20, 1, 60);
+  const total = Math.ceil(604 / goal);
+  let prev = 0;
+  Object.values(S.read).forEach(l => { if (l.length >= goal) prev++; });
+  return { total, prev, next: Math.max(0, total - prev - 1) };
 }
 
-function khatmaCard(k) {
-  const done = Object.values(k.juz).filter(j => j.status === 'done').length;
-  const pct = Math.round(done / 30 * 100);
-  const c = el('div', 'card');
-  c.style.cssText = 'padding:12px 14px;margin-bottom:10px;cursor:pointer';
-  const mine = Object.entries(k.juz).find(([, v]) => v.by === 'me' && v.status === 'taken');
-  c.innerHTML = `<div class="row sp"><div class="semi">${k.name}</div><div style="font-size:13px;font-weight:800;color:#0F6B57">${ar(pct)}٪</div></div>
-    <div class="bar" style="margin:10px 0 9px"><i style="width:${pct}%"></i></div>
-    <div class="row sp" style="align-items:center"><div class="small muted">${ar(done)} من ٣٠ جزءاً</div>
-    <div class="row g6">${k.members.slice(0, 3).map((m, i) => avatar(m.name, i)).join('')}${k.members.length > 3 ? `<div class="av" style="background:rgba(12,59,49,.08)">+${ar(k.members.length - 3)}</div>` : ''}</div></div>
-    <div class="small muted" style="margin-top:4px">${ar(k.members.length)} أعضاء</div>
-    ${mine ? `<div class="small" style="color:#B07C2E;font-weight:700;margin-top:6px">دورك: الجزء ${ar(mine[0])}</div>` : ''}`;
-  c.onclick = () => { location.hash = '#/khatma/' + k.id; };
-  return c;
+function viewHome(root) {
+  const { first, last } = wirdRange();
+  const w = WIRDS || {};
+  const a = w[first] || { f: [1, 1] }, b = w[last] || { f: [114, 6] };
+  const juz = (Q.byPage[first] || { juz: [1] }).juz[0] || 1;
+  const st = wirdStats();
+  const pct = clamp(Math.round(st.prev / st.total * 100), 0, 100);
+  const wrap = el('div', 'home');
+  wrap.innerHTML = `
+    <div class="hbar">
+      <div class="hb-acts">
+        <button class="hbtn" id="hBook" aria-label="إشارة مرجعية"><svg viewBox="0 0 24 24"><path d="M6 3h12v18l-6-4.5L6 21z"/></svg></button>
+        <button class="hbtn" id="hHeart" aria-label="المفضلة"><svg viewBox="0 0 24 24"><path d="M12 20s-7-4.4-7-9.2A4 4 0 0 1 12 8a4 4 0 0 1 7 2.8C19 15.6 12 20 12 20z"/></svg></button>
+        <button class="hbtn" id="hShare" aria-label="مشاركة"><svg viewBox="0 0 24 24"><path d="M12 16V4M8 8l4-4 4 4M5 14v5h14v-5"/></svg></button>
+      </div>
+      <div class="hb-title">الورد الحالي</div>
+    </div>
+    <div class="hbody">
+      <div class="wcard">
+        <div class="wc-top"><span class="wc-lab">من قوله تعالى</span><span class="wc-juz">الجزء ${JUZ_WORD[juz] || ar(juz)}</span></div>
+        <div class="wc-ayah">«${firstAyahText(first)}»</div>
+        <div class="wc-rows">
+          <div class="wrow"><span class="wref">سورة ${surahName(a.f[0])} - آية ${ar(a.f[1])}</span><span class="wpg">صفحة ${ar(first)}</span></div>
+          <div class="wrule"></div>
+          <div class="wrow"><span class="wref">إلى سورة ${surahName(b.l[0])} - آية ${ar(b.l[1])}</span><span class="wpg">صفحة ${ar(last)}</span></div>
+        </div>
+      </div>
+      <div class="wbtns">
+        <button class="wbtn gold" id="hDone">أتممت القراءة</button>
+        <button class="wbtn green" id="hGo">تابع قراءة الورد</button>
+      </div>
+      <div class="kprog">
+        <div class="kp-t">الختمة الحالية</div>
+        <div class="kp-bar"><i style="width:${pct}%"></i></div>
+        <div class="kp-n"><span>الأوراد السابقة: ${ar(st.prev)}</span><span>الأوراد القادمة: ${ar(st.next)}</span></div>
+      </div>
+    </div>`;
+  root.appendChild(wrap);
+  $('#hGo').onclick = () => { location.hash = '#/read/' + first; };
+  $('#hDone').onclick = () => {
+    for (let p = first; p <= last; p++) logPage(p);
+    S.lastPage = clamp(last + 1, 1, 604); save();
+    toast('تم ورد اليوم — تقبّل الله');
+    nav();
+  };
+  $('#hBook').onclick = () => {
+    S.bookmark = S.bookmark === first ? null : first; save();
+    toast(S.bookmark ? 'إشارة على صفحة ' + ar(first) : 'أُزيلت الإشارة');
+  };
+  $('#hHeart').onclick = () => {
+    S.fav = !S.fav; save();
+    $('#hHeart').classList.toggle('on', !!S.fav);
+    toast(S.fav ? 'أُضيف الورد إلى المفضلة' : 'أُزيل من المفضلة');
+  };
+  $('#hShare').onclick = async () => {
+    const text = 'ورد اليوم: من صفحة ' + ar(first) + ' إلى صفحة ' + ar(last) + ' — تطبيق ختمة';
+    try {
+      if (navigator.share) await navigator.share({ title: 'ختمة', text, url: location.href });
+      else { await navigator.clipboard.writeText(text + ' ' + location.href); toast('نُسخ الورد'); }
+    } catch (e) {}
+  };
+  if (S.fav) $('#hHeart').classList.add('on');
+}
+
+
+/* ---------- index (surahs + juz) ---------- */
+function viewIndex(root) {
+  const juzStart = j => { const pg = Q.pages.find(p => p.juz.includes(j)); return pg ? pg.p : 1; };
+  const wrap = el('div', 'home');
+  wrap.innerHTML = `
+    <div class="hbar hb-rel">
+      <div class="hb-title">الفهرس</div>
+      <button class="hbtn hb-left" id="ixSearch" aria-label="بحث"><svg viewBox="0 0 24 24"><circle cx="11" cy="11" r="6.5"/><path d="M16 16l4 4"/></svg></button>
+    </div>
+    <div class="ix-body">
+      <div class="seg"><button class="seg-b on" data-t="surahs">السور</button><button class="seg-b" data-t="juz">الأجزاء</button></div>
+      <div class="ix-search" id="ixBox"><input id="ixQ" type="search" placeholder="ابحث بالاسم"></div>
+      <div class="ix-list" id="ixList"></div>
+    </div>`;
+  root.appendChild(wrap);
+  let tab = 'surahs', q = '';
+  const list = $('#ixList', wrap), box = $('#ixBox', wrap), input = $('#ixQ', wrap);
+  function rows() {
+    if (tab === 'surahs') {
+      return Q.chapters
+        .filter(c => !q || c.name.includes(q))
+        .map(c => ({ label: ar(c.id) + '. سورة ' + c.name, page: c.pages[0] }));
+    }
+    return [...Array(30)].map((_, i) => i + 1)
+      .filter(j => !q || ('الجزء ' + JUZ_WORD[j]).includes(q) || String(j).includes(q))
+      .map(j => ({ label: ar(j) + '. الجزء ' + JUZ_WORD[j], page: juzStart(j) }));
+  }
+  function paint() {
+    const r = rows();
+    list.innerHTML = r.length
+      ? r.map(x => `<a class="irow" href="#/read/${x.page}"><span class="iname">${x.label}</span><span class="ileft"><span class="ipage">صفحة ${ar(x.page)}</span><span class="ichev">›</span></span></a>`).join('')
+      : '<div class="empty">لا نتائج</div>';
+  }
+  wrap.querySelectorAll('.seg-b').forEach(b => b.onclick = () => {
+    tab = b.dataset.t; wrap.querySelectorAll('.seg-b').forEach(x => x.classList.toggle('on', x === b)); paint();
+  });
+  $('#ixSearch', wrap).onclick = () => { box.classList.toggle('on'); if (box.classList.contains('on')) input.focus(); else { input.value = ''; q = ''; paint(); } };
+  input.oninput = () => { q = input.value.trim(); paint(); };
+  paint();
+}
+
+function viewMore(root) {
+  const { first } = wirdRange();
+  const st = wirdStats();
+  const I = {
+    refresh: '<svg viewBox="0 0 24 24"><path d="M20 12a8 8 0 1 1-2.3-5.6"/><path d="M20 4v4h-4"/></svg>',
+    plus: '<svg viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>',
+    list: '<svg viewBox="0 0 24 24"><path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/></svg>',
+    book: '<svg viewBox="0 0 24 24"><path d="M4 5h7a3 3 0 0 1 3 3v11a2 2 0 0 0-2-2H4z"/><path d="M20 5h-4a3 3 0 0 0-3 3v11a2 2 0 0 1 2-2h5z"/></svg>',
+    bookmark: '<svg viewBox="0 0 24 24"><path d="M6 3h12v18l-6-4.5L6 21z"/></svg>',
+    users: '<svg viewBox="0 0 24 24"><circle cx="9" cy="9" r="3"/><circle cx="17" cy="10" r="2.2"/><path d="M3.5 19c0-3 2.5-5 5.5-5s5.5 2 5.5 5"/></svg>',
+    gear: '<svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="3"/><path d="M12 3v3M12 18v3M3 12h3M18 12h3M5.6 5.6l2.1 2.1M16.3 16.3l2.1 2.1M18.4 5.6l-2.1 2.1M7.7 16.3l-2.1 2.1"/></svg>',
+    bars: '<svg viewBox="0 0 24 24"><path d="M4 19V9M10 19V5M16 19v-7M22 19H2"/></svg>',
+  };
+  const row = r => `<a class="mrow2" href="${r.href}">
+      <span class="mico">${r.icon}</span><span class="mlab">${r.label}</span>
+      ${r.badge != null ? `<span class="mbadge">${ar(r.badge)}</span>` : ''}
+      ${r.circ ? '<span class="mcirc">›</span>' : ''}
+      <span class="mchev2">‹</span></a>`;
+  const sec = (t, rows) => `<div class="msec">${t}</div><div class="mlist">${rows.map(row).join('')}</div>`;
+  const wrap = el('div', 'home');
+  wrap.innerHTML = `
+    <div class="hbar"><div class="hb-title">المزيد</div></div>
+    <div class="mbody">
+      ${sec('الختمة الحالية', [
+        { label: 'الأوراد السابقة', badge: st.prev, circ: true, href: '#/stats', icon: I.refresh },
+        { label: 'الأوراد القادمة', badge: st.next, circ: true, href: '#/read/' + first, icon: I.refresh },
+        { label: 'بدء ختمة جديدة', href: '#/khatma/new', icon: I.plus },
+      ])}
+      ${sec('المصحف', [
+        { label: 'الفهرس', href: '#/index', icon: I.list },
+        { label: 'المصحف كامل', href: '#/read', icon: I.book },
+        { label: 'الإشارة المرجعية', href: '#/read/' + (S.bookmark || S.lastPage), icon: I.bookmark },
+        { label: 'ختماتي', href: '#/khatma', icon: I.users },
+      ])}
+      ${sec('الإعدادات', [
+        { label: 'الاسم والهدف اليومي', href: '#/settings', icon: I.gear },
+        { label: 'الإحصائيات', href: '#/stats', icon: I.bars },
+      ])}
+    </div>`;
+  root.appendChild(wrap);
 }
 
 /* ---------- stats ---------- */
