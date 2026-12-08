@@ -33,16 +33,18 @@ const DEFAULT_STATE = () => ({
 
 let S = null;
 function load() {
-  try { S = Object.assign(DEFAULT_STATE(), JSON.parse(localStorage.getItem('khatma.v1') || '{}')); }
-  catch (e) { S = DEFAULT_STATE(); }
+  let raw = {};
+  try { raw = JSON.parse(localStorage.getItem('khatma.v1') || '{}') || {}; } catch (e) { raw = {}; }
+  S = Object.assign(DEFAULT_STATE(), raw);
   if (!Array.isArray(S.juzDone)) S.juzDone = [];
-  if (!Array.isArray(S.wirds)) {
+  if (!Array.isArray(raw.wirds)) {
     // install from before the wird ledger: every goal-sized block behind the
     // current page counts as a wird already read
     const goal = clamp(S.goalPages || 20, 1, 60), total = Math.ceil(604 / goal);
     const n = clamp(Math.floor((clamp(S.lastPage || 1, 1, 604) - 1) / goal), 0, total);
     S.wirds = Array.from({ length: n }, (_, i) => ({ day: null, first: i * goal + 1, last: Math.min((i + 1) * goal, 604) }));
   }
+  if (typeof S.khatmaDone !== 'boolean') S.khatmaDone = false;
 }
 function save() { localStorage.setItem('khatma.v1', JSON.stringify(S)); }
 
