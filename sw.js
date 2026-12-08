@@ -1,4 +1,4 @@
-const CACHE = 'khatma-v17';
+const CACHE = 'khatma-v18';
 const ASSETS = [
   './', 'index.html', 'app.css', 'app.js', 'app-reader.js', 'app-khatma.js',
   'manifest.json', 'data/wird.json', 'data/adhkar.json', 'data/quran.json', 'data/qpc-pages.json', 'fonts/meQuran.ttf', 'fonts/Cairo.ttf',

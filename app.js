@@ -24,6 +24,8 @@ const DEFAULT_STATE = () => ({
   bookmark: null,
   night: false,
   read: {},            // 'YYYY-MM-DD': [pages]
+  wirds: [],           // completed wirds: [{day, first, last}]
+  khatmaDone: false,   // the 604 pages are finished
   juzDone: [],         // completed juz numbers
   khatmas: [],
   createdAt: dayKey(),
@@ -34,6 +36,13 @@ function load() {
   try { S = Object.assign(DEFAULT_STATE(), JSON.parse(localStorage.getItem('khatma.v1') || '{}')); }
   catch (e) { S = DEFAULT_STATE(); }
   if (!Array.isArray(S.juzDone)) S.juzDone = [];
+  if (!Array.isArray(S.wirds)) {
+    // install from before the wird ledger: every goal-sized block behind the
+    // current page counts as a wird already read
+    const goal = clamp(S.goalPages || 20, 1, 60), total = Math.ceil(604 / goal);
+    const n = clamp(Math.floor((clamp(S.lastPage || 1, 1, 604) - 1) / goal), 0, total);
+    S.wirds = Array.from({ length: n }, (_, i) => ({ day: null, first: i * goal + 1, last: Math.min((i + 1) * goal, 604) }));
+  }
 }
 function save() { localStorage.setItem('khatma.v1', JSON.stringify(S)); }
 
@@ -84,6 +93,7 @@ function toast(msg) {
 
 /* ---------- router ---------- */
 let currentTab = 'home';
+let homeDay = null;
 
 function nav() {
   if (PT_TIMER) { clearInterval(PT_TIMER); PT_TIMER = null; }
@@ -104,6 +114,8 @@ function nav() {
   fn(view, arg);
 }
 window.addEventListener('hashchange', nav);
+// a new day starts a new wird: re-render home if the app stayed open past midnight
+setInterval(() => { if (currentTab === 'home' && homeDay && homeDay !== dayKey()) nav(); }, 30000);
 window.addEventListener('DOMContentLoaded', async () => {
   load();
   await loadQuran();
@@ -156,12 +168,14 @@ function firstAyahText(p) {
   while (words.length && /^[٠-٩]+$/.test(words[words.length - 1])) words.pop();
   return words.join(' ');
 }
+const wirdTotal = () => Math.ceil(604 / clamp(S.goalPages || 20, 1, 60));
+const wirdsDone = () => (S.wirds || []).length;
+const doneToday = () => (S.wirds || []).some(w => w.day === dayKey());
 function wirdStats() {
-  const goal = clamp(S.goalPages || 20, 1, 60);
-  const total = Math.ceil(604 / goal);
-  let prev = 0;
-  Object.values(S.read).forEach(l => { if (l.length >= goal) prev++; });
-  return { total, prev, next: Math.max(0, total - prev - 1) };
+  const total = wirdTotal();
+  if (S.khatmaDone) return { total, prev: total, next: 0, today: true, complete: true };
+  const prev = clamp(wirdsDone(), 0, total);
+  return { total, prev, next: Math.max(0, total - prev - 1), today: doneToday(), complete: false };
 }
 
 function viewHome(root) {
@@ -170,7 +184,7 @@ function viewHome(root) {
   const a = w[first] || { f: [1, 1] }, b = w[last] || { f: [114, 6] };
   const juz = (Q.byPage[first] || { juz: [1] }).juz[0] || 1;
   const st = wirdStats();
-  const pct = clamp(Math.round(st.prev / st.total * 100), 0, 100);
+  const pct = st.complete ? 100 : clamp(Math.round(st.prev / st.total * 100), 0, 100);
   const wrap = el('div', 'home');
   wrap.innerHTML = `
     <div class="hbar">
@@ -192,8 +206,12 @@ function viewHome(root) {
         </div>
       </div>
       <div class="wbtns">
-        <button class="wbtn gold" id="hDone">أتممت القراءة</button>
-        <button class="wbtn green" id="hGo">تابع قراءة الورد</button>
+        ${st.complete || st.today
+        ? `<button class="wbtn gold done" id="hDone" disabled><svg class="tick" viewBox="0 0 24 24"><path d="M4.5 12.5l5 5 10-11"/></svg>${st.complete ? 'أتممت الختمة' : 'أتممت ورد اليوم'}</button>`
+        : `<button class="wbtn gold" id="hDone">أتممت القراءة</button>`}
+        ${st.complete
+        ? `<button class="wbtn green" id="hNew">ابدأ ختمة جديدة</button>`
+        : `<button class="wbtn green" id="hGo">تابع قراءة الورد</button>`}
       </div>
       <div class="kprog">
         <div class="kp-t">الختمة الحالية</div>
@@ -202,13 +220,24 @@ function viewHome(root) {
       </div>
     </div>`;
   root.appendChild(wrap);
-  $('#hGo').onclick = () => { location.hash = '#/read/' + first; };
-  $('#hDone').onclick = () => {
-    for (let p = first; p <= last; p++) logPage(p);
-    S.lastPage = clamp(last + 1, 1, 604); save();
-    toast('تم ورد اليوم — تقبّل الله');
-    nav();
-  };
+  homeDay = dayKey();
+  if (st.complete) {
+    $('#hNew').onclick = () => {
+      S.lastPage = 1; S.wirds = []; S.khatmaDone = false; save();
+      toast('ختمة جديدة — تقبّل الله'); nav();
+    };
+  } else {
+    $('#hGo').onclick = () => { location.hash = '#/read/' + first; };
+    $('#hDone').onclick = () => {
+      // one wird per day: a second press the same day must not advance the khatma
+      if (doneToday()) { toast('ورد اليوم مكتمل'); return; }
+      S.wirds = [...S.wirds, { day: dayKey(), first, last }];
+      for (let p = first; p <= last; p++) logPage(p);
+      if (last >= 604) { S.khatmaDone = true; S.lastPage = 604; toast('أتممت الختمة — تقبّل الله'); }
+      else { S.lastPage = clamp(last + 1, 1, 604); toast('تم ورد اليوم — تقبّل الله'); }
+      save(); nav();
+    };
+  }
   $('#hBook').onclick = () => {
     S.bookmark = S.bookmark === first ? null : first; save();
     toast(S.bookmark ? 'إشارة على صفحة ' + ar(first) : 'أُزيلت الإشارة');

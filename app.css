@@ -167,6 +167,10 @@ body.night .pgimg{filter:invert(.88) hue-rotate(180deg) saturate(.6) brightness(
 .wbtn{flex:1;height:48px;border:0;border-radius:8px;font-family:Cairo;font-size:14px;font-weight:800;cursor:pointer}
 .wbtn.gold{background:#E9BC46;color:#3A2C07}
 .wbtn.green{background:#4C7B3A;color:#fff}
+.wbtn[disabled]{cursor:default}
+.wbtn.gold.done{background:#F0DFB6;color:#6B5722}
+.wbtn.done{display:flex;align-items:center;justify-content:center;gap:6px}
+.wbtn.done .tick{width:15px;height:15px;flex:0 0 15px;stroke:currentColor;fill:none;stroke-width:2.6;stroke-linecap:round;stroke-linejoin:round}
 .kprog{margin-top:24px;border-top:1px solid rgba(12,59,49,.14);padding-top:16px}
 .kp-t{text-align:right;font-size:14px;font-weight:800;color:#14332C;margin-bottom:12px}
 .kp-bar{height:16px;border-radius:9px;background:#EDE4D1;border:1px solid rgba(12,59,49,.20);overflow:hidden}
